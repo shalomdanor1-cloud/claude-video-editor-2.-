@@ -54,7 +54,7 @@ data class ExportState(val running: Boolean = false, val progress: Int = 0, val 
 enum class SelKind { CLIP, TEXT, OVERLAY, AUDIO }
 data class Selection(val kind: SelKind, val id: String)
 
-private class ToolResult(val content: Any, val isError: Boolean = false)
+internal class ToolResult(val content: Any, val isError: Boolean = false)
 
 class EditorViewModel(app: Application) : AndroidViewModel(app) {
 

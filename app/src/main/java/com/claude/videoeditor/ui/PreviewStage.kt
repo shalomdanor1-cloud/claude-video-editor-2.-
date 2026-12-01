@@ -256,8 +256,14 @@ private fun geometry(c: Clip, w0: Float, h0: Float, sw: Float, sh: Float, fill: 
 
 @Composable
 private fun VideoSurface(pp: PreviewPlayer, clip: Clip, sw: Float, sh: Float, fill: Boolean, kb: Triple<Float, Float, Float>, visible: Boolean) {
-    val w0 = (if (clip.width > 0) clip.width else pp.videoWidth.takeIf { it > 0 } ?: 1920).toFloat()
-    val h0 = (if (clip.height > 0) clip.height else pp.videoHeight.takeIf { it > 0 } ?: 1080).toFloat()
+    var w0 = (if (clip.width > 0) clip.width else pp.videoWidth.takeIf { it > 0 } ?: 1920).toFloat()
+    var h0 = (if (clip.height > 0) clip.height else pp.videoHeight.takeIf { it > 0 } ?: 1080).toFloat()
+    if (pp.engineGeometry) {
+        // the engine's previewEffects already outputs the cropped + rotated (clockwise) frame: size the surface to that aspect
+        w0 *= (1 - clip.cropL - clip.cropR).coerceAtLeast(0.05f)
+        h0 *= (1 - clip.cropT - clip.cropB).coerceAtLeast(0.05f)
+        if (clip.rotation == 90 || clip.rotation == 270) { val t = w0; w0 = h0; h0 = t }
+    }
     val g = geometry(clip, w0, h0, sw, sh, fill, kb, pp.engineGeometry)
     val d = LocalDensity.current
     AndroidView(
