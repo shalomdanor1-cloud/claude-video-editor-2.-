@@ -145,10 +145,12 @@ object Analyzer {
             r.setDataSource(context, Uri.parse(clip.uri))
             val n = ((clip.endMs - clip.startMs) / stepMs).toInt().coerceAtLeast(1)
             val out = FloatArray(n)
+            // exact seeks are slow (decode from the previous key frame); on long clips use key frames
+            val option = if (n > 120) MediaMetadataRetriever.OPTION_CLOSEST_SYNC else MediaMetadataRetriever.OPTION_CLOSEST
             var prev: FloatArray? = null
             for (i in 0 until n) {
                 val t = clip.startMs + i * stepMs
-                val bmp = r.getScaledFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST, 64, 36)
+                val bmp = r.getScaledFrameAtTime(t * 1000, option, 64, 36)
                 if (bmp != null) {
                     val h = histogram(bmp)
                     bmp.recycle()

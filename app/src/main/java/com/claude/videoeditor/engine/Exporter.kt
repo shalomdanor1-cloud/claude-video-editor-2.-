@@ -23,8 +23,10 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.Size
 import androidx.media3.datasource.DataSourceBitmapLoader
+import androidx.media3.effect.Crop
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.RgbMatrix
+import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.AudioEncoderSettings
@@ -59,7 +61,8 @@ import kotlin.math.roundToInt
  *  - picture-in-picture videos as extra video sequences composited by the VideoCompositor (a transparent
  *    "clock" image sequence drives output timing so PiP layers can sit above the main video);
  *  - composition effects: texts/captions/stickers/images as timed GPU overlays, global fade in/out.
- * If an export fails it is retried once in "safe mode" (no PiP, ≤1080p).
+ * If an export fails it is retried once in "safe mode": stock Media3 effects only (no custom shader,
+ * transitions, Ken Burns or PiP), ≤1080p, auto bitrate.
  */
 class Exporter(private val context: Context) {
 
@@ -342,7 +345,7 @@ class Exporter(private val context: Context) {
             }
             val video = ArrayList<Effect>()
             preScale(clip, w, h)?.let { video += it }
-            video += ClipRenderEffect(specs[i])
+            if (safe) video += builtInChain(clip, specs[i], w, h) else video += ClipRenderEffect(specs[i])
             val audio = ArrayList<AudioProcessor>()
             val itemOff = offUs
             val vol = clip.volume.coerceIn(0f, 4f)
@@ -419,6 +422,28 @@ class Exporter(private val context: Context) {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /** Safe-mode video chain made only of stock Media3 effects (no custom shader, no transitions/Ken Burns). */
+    private fun builtInChain(clip: Clip, s: ClipRenderSpec, w: Int, h: Int): List<Effect> {
+        val list = ArrayList<Effect>()
+        val rot = ((clip.rotation % 360) + 360) % 360
+        if (rot != 0) list += ScaleAndRotateTransformation.Builder().setRotationDegrees((360 - rot).toFloat()).build()
+        if (clip.flipH || clip.flipV) list += ScaleAndRotateTransformation.Builder()
+            .setScale(if (clip.flipH) -1f else 1f, if (clip.flipV) -1f else 1f).build()
+        if (s.cropL > 0f || s.cropR > 0f || s.cropT > 0f || s.cropB > 0f) {
+            list += Crop(-1f + 2f * s.cropL, 1f - 2f * s.cropR, -1f + 2f * s.cropB, 1f - 2f * s.cropT)
+        }
+        val a = s.grade.filter.then(s.grade.user)
+        if (!a.isIdentity) {
+            val m = FloatArray(16)
+            // column-major 4x4 with the offset in the 4th column
+            for (r in 0..2) { for (c in 0..2) m[c * 4 + r] = a.m[r * 3 + c]; m[12 + r] = a.o[r] }
+            m[15] = 1f
+            list += RgbMatrix { _, _ -> m }
+        }
+        list += Presentation.createForWidthAndHeight(w, h, if (s.fill) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT)
+        return list
+    }
 
     private fun clipOutDurMs(c: Clip): Long =
         if (c.type == "image") max(100L, if (c.durationMs > 0) c.durationMs else c.trimmedMs.coerceAtLeast(3000)) else max(1L, c.durationMs)

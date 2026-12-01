@@ -170,15 +170,22 @@ object TextRenderer {
 
     /** Renders an emoji / sticker glyph so its width is about [widthPx]. */
     fun renderEmoji(emoji: String, widthPx: Int): Bitmap {
-        val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = widthPx * 0.82f }
-        val tw = max(1f, p.measureText(emoji.ifEmpty { "⭐" }))
-        p.textSize = p.textSize * (widthPx * 0.9f / tw).coerceIn(0.2f, 3f)
+        // Colour-emoji fonts are bitmap fonts: render at a safe size and scale the bitmap up.
+        val renderW = min(widthPx, 192).coerceAtLeast(8)
+        val e = emoji.ifEmpty { "⭐" }
+        val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = renderW * 0.82f }
+        val tw = max(1f, p.measureText(e))
+        p.textSize = p.textSize * (renderW * 0.9f / tw).coerceIn(0.2f, 3f)
         val fm = p.fontMetrics
         val h = ceil(fm.descent - fm.ascent).toInt() + 4
-        val w = ceil(p.measureText(emoji.ifEmpty { "⭐" })).toInt() + 4
+        val w = ceil(p.measureText(e)).toInt() + 4
         val bmp = Bitmap.createBitmap(max(2, w), max(2, h), Bitmap.Config.ARGB_8888)
-        Canvas(bmp).drawText(emoji.ifEmpty { "⭐" }, 2f, -fm.ascent + 2f, p)
-        return bmp
+        Canvas(bmp).drawText(e, 2f, -fm.ascent + 2f, p)
+        if (widthPx <= renderW) return bmp
+        val f = widthPx.toFloat() / bmp.width
+        val up = Bitmap.createScaledBitmap(bmp, widthPx, (bmp.height * f).roundToInt().coerceAtLeast(2), true)
+        if (up !== bmp) bmp.recycle()
+        return up
     }
 }
 
