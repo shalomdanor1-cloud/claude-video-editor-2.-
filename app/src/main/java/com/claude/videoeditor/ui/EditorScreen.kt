@@ -2,6 +2,7 @@
 
 package com.claude.videoeditor.ui
 
+import androidx.compose.ui.draw.shadow
 import android.Manifest
 import android.content.pm.PackageManager
 import android.widget.Toast
@@ -192,12 +193,13 @@ fun EditorScreen(vm: EditorViewModel) {
             if (!fullscreen) TopBar(vm, project, onRename = { renaming = true }, onExport = actions.openExport)
             if (busy != null) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)) {
-                    Text(busy ?: "", fontSize = 12.sp, color = C.Accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (busyProgress > 0f) LinearProgressIndicator(progress = { busyProgress }, modifier = Modifier.fillMaxWidth())
-                    else LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("✨ " + (busy ?: ""), fontSize = 12.sp, color = C.Accent, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(3.dp))
+                    if (busyProgress > 0f) LinearProgressIndicator(progress = { busyProgress }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape), color = C.Pink, trackColor = C.Surface3)
+                    else LinearProgressIndicator(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape), color = C.Pink, trackColor = C.Surface3)
                 }
             }
-            Box(Modifier.fillMaxWidth().weight(1f)) {
+            Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = if (fullscreen) 0.dp else 10.dp).clip(RoundedCornerShape(if (fullscreen) 0.dp else 22.dp)).background(Color.Black)) {
                 if (project.clips.isEmpty()) EmptyEditor(onPick = actions.pickMedia, onClaude = { vm.openPanel("claude") })
                 else PreviewStage(vm, project, selection, Modifier.fillMaxSize())
             }
@@ -219,7 +221,6 @@ fun EditorScreen(vm: EditorViewModel) {
                                 }
                             })
                     }
-                    HorizontalDivider(color = C.Surface2)
                     Toolbar(vm, project, selection, actions)
                 }
             }
@@ -243,13 +244,15 @@ fun EditorScreen(vm: EditorViewModel) {
 @Composable
 private fun EmptyEditor(onPick: () -> Unit, onClaude: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Icon(Icons.Filled.Movie, null, Modifier.size(64.dp), tint = C.Accent)
+        Box(Modifier.size(84.dp).clip(RoundedCornerShape(28.dp)).background(G.brand), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Movie, null, Modifier.size(42.dp), tint = Color.White)
+        }
         Spacer(Modifier.height(12.dp))
         Text("הפרויקט ריק", fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text("הוסף סרטונים ותמונות כדי להתחיל לערוך. אפשר גם לדבר עם Claude.", color = C.Muted, textAlign = TextAlign.Center)
         Spacer(Modifier.height(18.dp))
-        Button(onClick = onPick) { Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text("הוסף מדיה") }
+        GradientButton("הוסף מדיה", onClick = onPick, icon = Icons.Filled.Add)
         TextButton(onClick = onClaude) { Text("דבר עם Claude") }
     }
 }
@@ -258,12 +261,17 @@ private fun EmptyEditor(onPick: () -> Unit, onClaude: () -> Unit) {
 private fun TopBar(vm: EditorViewModel, project: Project, onRename: () -> Unit, onExport: () -> Unit) {
     var quick by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { vm.closeProject() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "חזרה לפרויקטים") }
-        Text(project.name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).clickable(onClick = onRename).padding(vertical = 8.dp))
+        Box(Modifier.padding(start = 6.dp).size(40.dp).glass(CircleShape).clickable { vm.closeProject() }, contentAlignment = Alignment.Center) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "חזרה לפרויקטים", modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f).clickable(onClick = onRename).padding(vertical = 4.dp)) {
+            Text(project.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${project.clips.size} קליפים · ${formatMs(project.totalMs)}", fontSize = 11.sp, color = C.Muted, maxLines = 1)
+        }
         Box {
-            Text("${project.quality}p · ${project.fps}", fontSize = 12.sp, color = C.OnSurface,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(C.Surface2).clickable { quick = true }.padding(horizontal = 10.dp, vertical = 6.dp))
+            Text("${project.quality}p · ${project.fps}", fontSize = 12.sp, color = C.OnSurface, fontWeight = FontWeight.Medium,
+                modifier = Modifier.glass(CircleShape).clickable { quick = true }.padding(horizontal = 12.dp, vertical = 8.dp))
             DropdownMenu(expanded = quick, onDismissRequest = { quick = false }) {
                 Text("רזולוציה", fontSize = 12.sp, color = C.Muted, modifier = Modifier.padding(horizontal = 12.dp))
                 listOf(480, 720, 1080, 1440, 2160).forEach { q ->
@@ -276,11 +284,9 @@ private fun TopBar(vm: EditorViewModel, project: Project, onRename: () -> Unit, 
                 }
             }
         }
-        Spacer(Modifier.width(6.dp))
-        Button(onClick = onExport, enabled = project.clips.isNotEmpty(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) {
-            Icon(Icons.Filled.FileUpload, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("ייצוא")
-        }
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(8.dp))
+        GradientButton("ייצוא", onClick = onExport, icon = Icons.Filled.FileUpload, enabled = project.clips.isNotEmpty(), height = 40.dp)
+        Spacer(Modifier.width(8.dp))
     }
 }
 
@@ -288,14 +294,18 @@ private fun TopBar(vm: EditorViewModel, project: Project, onRename: () -> Unit, 
 private fun Transport(vm: EditorViewModel, project: Project, canUndo: Boolean, canRedo: Boolean, fullscreen: Boolean) {
     val pp = vm.player
     Ltr {
-        Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { vm.undo() }, enabled = canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, "בטל") }
             IconButton(onClick = { vm.redo() }, enabled = canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, "שחזר") }
-            Text("${formatMs(pp.timeMs)} / ${formatMs(project.totalMs)}", fontSize = 12.sp, color = C.Muted, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Text(formatMs(pp.timeMs), fontSize = 13.sp, color = C.OnSurface, fontWeight = FontWeight.SemiBold)
+                Text(" / ${formatMs(project.totalMs)}", fontSize = 12.sp, color = C.Muted)
+            }
             Box(
-                Modifier.size(38.dp).clip(CircleShape).background(C.Surface2).clickable(enabled = project.clips.isNotEmpty()) { pp.toggle() },
+                Modifier.size(48.dp).shadow(14.dp, CircleShape, ambientColor = C.Pink, spotColor = C.Pink).clip(CircleShape).background(G.brand)
+                    .clickable(enabled = project.clips.isNotEmpty()) { pp.toggle() },
                 contentAlignment = Alignment.Center,
-            ) { Icon(if (pp.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (pp.playing) "עצור" else "נגן") }
+            ) { Icon(if (pp.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (pp.playing) "עצור" else "נגן", tint = Color.White, modifier = Modifier.size(28.dp)) }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { vm.fullscreen.value = !fullscreen }) { Icon(if (fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, "מסך מלא") }
         }
@@ -364,9 +374,14 @@ private fun Toolbar(vm: EditorViewModel, project: Project, selection: Selection?
             Tool(Icons.Filled.Forum, "Claude", active = true) { vm.openPanel("claude") },
         )
     }
-    Row(Modifier.fillMaxWidth().height(70.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp).glass(RoundedCornerShape(26.dp)).height(84.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         if (selection != null) {
-            IconButton(onClick = { vm.deselect() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "סגור") }
+            Box(Modifier.padding(start = 8.dp).size(38.dp).clip(CircleShape).background(C.Surface3).clickable { vm.deselect() }, contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, "סגור", modifier = Modifier.size(18.dp))
+            }
         }
         LazyRow(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) {
             items(tools, key = { it.label }) { t -> ToolButton(t.icon, t.label, t.onClick, enabled = t.enabled, active = t.active) }
