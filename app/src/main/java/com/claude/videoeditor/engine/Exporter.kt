@@ -37,8 +37,8 @@ class Exporter(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
 
     private fun volumeProcessor(volume: Float): AudioProcessor = ChannelMixingAudioProcessor().apply {
-        putChannelMixingMatrix(ChannelMixingMatrix.create(1, 2).scaleBy(volume))
-        putChannelMixingMatrix(ChannelMixingMatrix.create(2, 2).scaleBy(volume))
+        putChannelMixingMatrix(ChannelMixingMatrix.createForConstantGain(1, 2).scaleBy(volume))
+        putChannelMixingMatrix(ChannelMixingMatrix.createForConstantGain(2, 2).scaleBy(volume))
     }
 
     fun buildComposition(project: Project): Composition {
