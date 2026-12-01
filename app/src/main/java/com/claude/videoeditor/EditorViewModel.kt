@@ -641,7 +641,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     suspend fun captionsRun(lang: String, clipIds: List<String>, mergeKey: String? = null): String {
-        if (!Captioner.isAvailable(ctx)) return CAPTIONS_UNAVAILABLE
+        if (!Captioner.isAvailable(ctx)) return Captioner.unavailableReason(ctx) ?: CAPTIONS_UNAVAILABLE
         val created = mutableListOf<TextItem>()
         val processed = mutableListOf<Pair<Long, Long>>()
         var lastStatus = ""
@@ -879,7 +879,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             Cmd.RemoveSilence -> needsClips() ?: longOp("מסיר שקטים מכל הקליפים, זה ייקח רגע.") { removeSilenceRun(p.clips.map { it.id }) }
             Cmd.SplitScenes -> needsClips() ?: longOp("מחפש מעברי סצנה.") { splitScenesRun(clipTargets(false).first()) }
             is Cmd.Highlights -> needsClips() ?: longOp("בונה תקציר של ${cmd.seconds} שניות.") { highlightsRun(cmd.seconds * 1000L) }
-            is Cmd.Captions -> needsClips() ?: if (!Captioner.isAvailable(ctx)) CAPTIONS_UNAVAILABLE
+            is Cmd.Captions -> needsClips() ?: if (!Captioner.isAvailable(ctx)) (Captioner.unavailableReason(ctx) ?: CAPTIONS_UNAVAILABLE)
             else longOp("מתמלל את הדיבור ויוצר כתוביות.") { captionsRun(cmd.lang, p.clips.map { it.id }) }
             Cmd.DeleteCaptions -> { deleteAllCaptions(); "מחקתי את כל הכתוביות." }
             is Cmd.Aspect -> { commit(p.copy(aspect = cmd.value)); if (cmd.value == "original") "חזרתי ליחס המקורי." else "עברתי ליחס ${cmd.value.replace(":", " על ")}." }
