@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -119,6 +120,9 @@ fun Timeline(vm: EditorViewModel, project: Project, selection: Selection?, modif
     var lastSnap by remember { mutableStateOf<Long?>(null) }
     val snapPx = with(density) { 10.dp.toPx() }
 
+    // keep total content width below Compose's max constraint size
+    val maxZ = (200_000f / project.totalMs.coerceAtLeast(1)).coerceAtMost(1.6f)
+    LaunchedEffect(maxZ) { if (z > maxZ) z = maxZ }
     val trackH = 58.dp
     val laneH = 26.dp
 
@@ -164,7 +168,7 @@ fun Timeline(vm: EditorViewModel, project: Project, selection: Selection?, modif
                                 if (!zooming) { zooming = true; if (scrolling) { pp.endScrub(); scrolling = false } }
                                 val zf = ev.calculateZoom()
                                 val minZ = (size.width * 0.6f / proj.totalMs.coerceAtLeast(1000)).coerceAtMost(0.01f)
-                                z = (z * zf).coerceIn(minZ, 1.6f)
+                                z = (z * zf).coerceIn(minZ, (200_000f / proj.totalMs.coerceAtLeast(1)).coerceAtMost(1.6f))
                                 ev.changes.forEach { it.consume() }
                             } else if (!zooming) {
                                 val ch = ev.changes.firstOrNull { it.id == down.id } ?: ev.changes.first()
@@ -497,7 +501,7 @@ private fun ClipBox(
     onReorderStart: () -> Unit, onReorderDrag: (Float) -> Unit, onReorderEnd: () -> Unit,
 ) {
     val density = LocalDensity.current
-    val wDp = with(density) { wPx.toDp() }
+    val wDp = with(density) { wPx.coerceAtMost(200_000f).toDp() }
     val tile = with(density) { 46.dp.toPx() }
     val rStart by rememberUpdatedState(onReorderStart)
     val rDrag by rememberUpdatedState(onReorderDrag)
@@ -604,7 +608,7 @@ private fun LaneItem(
     val xNow by rememberUpdatedState(xPx)
     val rightNow by rememberUpdatedState(xPx + wPx)
     Box(
-        Modifier.offset { IntOffset(xPx.roundToInt(), 0) }.size(with(density) { wPx.toDp() }, h)
+        Modifier.offset { IntOffset(xPx.roundToInt(), 0) }.size(with(density) { wPx.coerceAtMost(200_000f).toDp() }, h)
             .clip(RoundedCornerShape(5.dp))
             .background(e.color.copy(alpha = if (selected) 0.95f else 0.7f))
             .then(if (selected) Modifier.border(1.5.dp, Color.White, RoundedCornerShape(5.dp)) else Modifier)
