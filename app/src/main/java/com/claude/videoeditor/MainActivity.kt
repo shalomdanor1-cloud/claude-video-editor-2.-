@@ -6,38 +6,35 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.claude.videoeditor.ui.AppTheme
 import com.claude.videoeditor.ui.EditorScreen
-
-val Accent = Color(0xFFD97757)
+import com.claude.videoeditor.ui.HomeScreen
 
 class MainActivity : ComponentActivity() {
     private val vm: EditorViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         handleShare(intent)
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = Accent,
-                    onPrimary = Color.White,
-                    secondary = Color(0xFFE8A87C),
-                    background = Color(0xFF111014),
-                    surface = Color(0xFF1A191F),
-                    surfaceVariant = Color(0xFF27252D),
-                    onSurface = Color(0xFFF1EFEA),
-                    onSurfaceVariant = Color(0xFFBDB8AE),
-                )
-            ) {
+            AppTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    EditorScreen(vm)
+                    val openId by vm.openId.collectAsStateWithLifecycle()
+                    AnimatedContent(targetState = openId != null, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { inEditor ->
+                        if (inEditor) EditorScreen(vm) else HomeScreen(vm)
+                    }
                 }
             }
         }
@@ -46,6 +43,11 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleShare(intent)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        vm.player.pause()
     }
 
     @Suppress("DEPRECATION")
@@ -61,6 +63,8 @@ class MainActivity : ComponentActivity() {
                 else intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)) ?: emptyList()
             else -> emptyList()
         }
-        if (uris.isNotEmpty()) vm.addVideos(uris)
+        if (uris.isEmpty()) return
+        intent.action = null
+        if (vm.openId.value != null) vm.addMedia(uris) else vm.createProject(uris)
     }
 }
