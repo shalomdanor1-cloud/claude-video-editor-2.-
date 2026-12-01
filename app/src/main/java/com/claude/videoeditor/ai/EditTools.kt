@@ -152,8 +152,8 @@ object EditTools {
                         val v = o.optString("value", "original")
                         if (v in listOf("original", "9:16", "16:9", "1:1", "4:5")) p = p.copy(aspect = v)
                     }
-                    "music_volume" -> p.music?.let { m -> p = p.copy(music = m.copy(volume = o.optDouble("value", 0.5).toFloat().coerceIn(0f, 1f))) }
-                    "remove_music" -> p = p.copy(music = null)
+                    "music_volume" -> p.music?.let { m -> p = p.withMusic(m.copy(volume = o.optDouble("value", 0.5).toFloat().coerceIn(0f, 1f))) }
+                    "remove_music" -> p = p.withMusic(null)
                     "fade" -> p = p.copy(fadeInOut = o.optBoolean("value", true))
                     "export" -> deferred += DeferredAction.Export
                     else -> log += "פעולה לא מוכרת: $op"

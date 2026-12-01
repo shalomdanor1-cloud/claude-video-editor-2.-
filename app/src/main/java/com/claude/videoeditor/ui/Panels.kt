@@ -394,10 +394,10 @@ fun AudioPanel(vm: EditorViewModel, project: Project) {
             Button(onClick = { pickMusic.launch(arrayOf("audio/*")) }) { Icon(Icons.Filled.MusicNote, null); Text(" בחר שיר") }
         } else {
             Text("🎵 ${m.name}", maxLines = 1)
-            LabeledSlider("ווליום", m.volume, 0f..1f, { "${(it * 100).toInt()}%" }) { v -> vm.commit(project.copy(music = m.copy(volume = v))) }
+            LabeledSlider("ווליום", m.volume, 0f..1f, { "${(it * 100).toInt()}%" }) { v -> vm.commit(project.withMusic(m.copy(volume = v))) }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(onClick = { pickMusic.launch(arrayOf("audio/*")) }) { Text("החלף") }
-                OutlinedButton(onClick = { vm.commit(project.copy(music = null)) }) { Text("הסר") }
+                OutlinedButton(onClick = { vm.commit(project.withMusic(null)) }) { Text("הסר") }
             }
         }
         Spacer(Modifier.height(8.dp))

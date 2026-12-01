@@ -14,7 +14,7 @@ import com.claude.videoeditor.ai.EditTools
 import com.claude.videoeditor.engine.Analyzer
 import com.claude.videoeditor.engine.Exporter
 import com.claude.videoeditor.model.Clip
-import com.claude.videoeditor.model.Music
+import com.claude.videoeditor.model.AudioItem
 import com.claude.videoeditor.model.Project
 import com.claude.videoeditor.model.TextItem
 import com.claude.videoeditor.model.newId
@@ -138,7 +138,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setMusic(uri: Uri) {
         persist(uri)
-        commit(_project.value.copy(music = Music(uri.toString(), displayName(uri), _project.value.music?.volume ?: 0.5f)))
+        commit(_project.value.withMusic(AudioItem(kind = "music", uri = uri.toString(), name = displayName(uri), volume = _project.value.music?.volume ?: 0.5f, loop = true)))
     }
 
     fun updateClip(index: Int, f: (Clip) -> Clip) {

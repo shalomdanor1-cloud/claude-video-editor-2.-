@@ -64,6 +64,12 @@ object VideoEffects {
         return list
     }
 
+    /**
+     * CONTRACT: effects used for the live preview player (ExoPlayer.setVideoEffects) for this clip:
+     * color/filter + crop/rotate/flip where feasible. Engine owner keeps this in sync with export.
+     */
+    fun previewEffects(clip: Clip): List<Effect> = colorEffects(clip)
+
     /** Global fade from/to black over the output timeline. */
     fun fade(totalUs: Long, fadeUs: Long = 600_000): Effect = RgbMatrix { t, _ ->
         val k = minOf(1f, t.toFloat() / fadeUs, (totalUs - t).toFloat() / fadeUs).coerceIn(0f, 1f)
