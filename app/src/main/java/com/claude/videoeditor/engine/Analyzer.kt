@@ -2,16 +2,11 @@ package com.claude.videoeditor.engine
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.media.AudioFormat
-import android.media.MediaCodec
-import android.media.MediaExtractor
-import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Base64
 import com.claude.videoeditor.model.Clip
 import java.io.ByteArrayOutputStream
-import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.max
@@ -60,98 +55,31 @@ object Analyzer {
 
     /** RMS level (0..1) per [windowMs] window over [startMs, endMs) of the source. Null if no audio. */
     fun audioLevels(context: Context, uri: Uri, startMs: Long, endMs: Long, windowMs: Long = 100, progress: (Float) -> Unit = {}): FloatArray? {
-        val extractor = MediaExtractor()
-        var codec: MediaCodec? = null
-        try {
-            extractor.setDataSource(context, uri, null)
-            var track = -1
-            var format: MediaFormat? = null
-            for (i in 0 until extractor.trackCount) {
-                val f = extractor.getTrackFormat(i)
-                if (f.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) { track = i; format = f; break }
-            }
-            if (track < 0 || format == null) return null
-            extractor.selectTrack(track)
-            val startUs = startMs * 1000
-            val endUs = endMs * 1000
-            val windowUs = windowMs * 1000
-            val n = ((endUs - startUs) / windowUs + 1).toInt().coerceAtLeast(1)
-            val sumSq = DoubleArray(n)
-            val count = LongArray(n)
-            extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-
-            val c = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
-            codec = c
-            c.configure(format, null, null, 0)
-            c.start()
-            var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            var isFloat = false
-            val info = MediaCodec.BufferInfo()
-            var inputDone = false
-            var outputDone = false
-            var guard = 0
-            while (!outputDone && guard < 2_000_000) {
-                guard++
-                if (!inputDone) {
-                    val inIdx = c.dequeueInputBuffer(5000)
-                    if (inIdx >= 0) {
-                        val buf = c.getInputBuffer(inIdx)!!
-                        val size = extractor.readSampleData(buf, 0)
-                        val t = extractor.sampleTime
-                        if (size < 0 || t > endUs) {
-                            c.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                            inputDone = true
-                        } else {
-                            c.queueInputBuffer(inIdx, 0, size, t, 0)
-                            extractor.advance()
-                        }
-                    }
+        val win = windowMs.coerceAtLeast(1)
+        val n = ((endMs - startMs).coerceAtLeast(0) / win + 1).toInt().coerceAtLeast(1)
+        val sumSq = DoubleArray(n)
+        val count = LongArray(n)
+        val startUs = startMs * 1000
+        val winUs = win * 1000
+        PcmDecoder.decode(context, uri, startMs, endMs, progress) { samples, cnt, t0, sr ->
+            // walk the block window by window instead of computing a timestamp per sample
+            var i = 0
+            while (i < cnt) {
+                val tUs = t0 + i * 1_000_000L / sr
+                val w = ((tUs - startUs) / winUs).toInt()
+                if (w >= n) return@decode false
+                val wEndUs = startUs + (w + 1) * winUs
+                val until = minOf(cnt, i + (((wEndUs - tUs) * sr + 999_999) / 1_000_000L).toInt().coerceAtLeast(1))
+                if (w >= 0) {
+                    var acc = 0.0
+                    for (k in i until until) { val v = samples[k]; acc += v * v }
+                    sumSq[w] += acc; count[w] += (until - i).toLong()
                 }
-                val outIdx = c.dequeueOutputBuffer(info, 5000)
-                if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    val of = c.outputFormat
-                    sampleRate = of.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                    channels = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                    isFloat = of.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
-                        of.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
-                } else if (outIdx >= 0) {
-                    val out = c.getOutputBuffer(outIdx)
-                    if (out != null && info.size > 0) {
-                        out.position(info.offset); out.limit(info.offset + info.size)
-                        out.order(ByteOrder.LITTLE_ENDIAN)
-                        val bytesPerSample = if (isFloat) 4 else 2
-                        val frames = info.size / (bytesPerSample * channels)
-                        val fb = if (isFloat) out.asFloatBuffer() else null
-                        val sb = if (!isFloat) out.asShortBuffer() else null
-                        for (f in 0 until frames) {
-                            val tUs = info.presentationTimeUs + f * 1_000_000L / sampleRate
-                            if (tUs < startUs || tUs >= endUs) continue
-                            val w = ((tUs - startUs) / windowUs).toInt()
-                            if (w !in 0 until n) continue
-                            var v = 0.0
-                            for (ch in 0 until channels) {
-                                val s = if (fb != null) fb.get(f * channels + ch).toDouble()
-                                else sb!!.get(f * channels + ch) / 32768.0
-                                v += s * s
-                            }
-                            sumSq[w] += v / channels
-                            count[w]++
-                        }
-                        progress(((info.presentationTimeUs - startUs).toFloat() / (endUs - startUs)).coerceIn(0f, 1f))
-                    }
-                    c.releaseOutputBuffer(outIdx, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
-                }
+                i = until
             }
-            return FloatArray(n) { if (count[it] > 0) sqrt(sumSq[it] / count[it]).toFloat() else 0f }
-        } catch (e: Exception) {
-            return null
-        } finally {
-            try { codec?.stop() } catch (_: Exception) {}
-            try { codec?.release() } catch (_: Exception) {}
-            extractor.release()
-        }
+            true
+        } ?: return null
+        return FloatArray(n) { if (count[it] > 0) sqrt(sumSq[it] / count[it]).toFloat() else 0f }
     }
 
     private fun toDb(v: Float) = 20f * log10(max(v, 1e-5f))
