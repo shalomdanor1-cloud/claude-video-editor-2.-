@@ -69,14 +69,14 @@ class Exporter(private val context: Context) {
                 .build()
         }
 
-        val sequences = mutableListOf(EditedMediaItemSequence(items))
+        val sequences = mutableListOf(EditedMediaItemSequence.withAudioAndVideoFrom(items))
 
         project.music?.let { m ->
             val music = EditedMediaItem.Builder(MediaItem.fromUri(Uri.parse(m.uri)))
                 .setRemoveVideo(true)
                 .setEffects(Effects(listOf(volumeProcessor(m.volume)), listOf()))
                 .build()
-            sequences += EditedMediaItemSequence(listOf(music), /* isLooping= */ true)
+            sequences += EditedMediaItemSequence.Builder(setOf(androidx.media3.common.C.TRACK_TYPE_AUDIO)).addItem(music).setIsLooping(true).build()
         }
 
         val globalVideo = mutableListOf<Effect>()
@@ -89,7 +89,6 @@ class Exporter(private val context: Context) {
 
         return Composition.Builder(sequences)
             .setEffects(Effects(listOf(), globalVideo))
-            .experimentalSetForceAudioTrack(true)
             .build()
     }
 

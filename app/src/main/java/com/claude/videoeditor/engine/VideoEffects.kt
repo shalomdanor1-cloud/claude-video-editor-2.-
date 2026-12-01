@@ -13,7 +13,8 @@ import androidx.media3.common.Effect
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.HslAdjustment
-import androidx.media3.effect.OverlaySettings
+import androidx.media3.common.OverlaySettings
+import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.RgbAdjustment
 import androidx.media3.effect.RgbFilter
 import androidx.media3.effect.RgbMatrix
@@ -91,8 +92,8 @@ object VideoEffects {
     /** Timed text overlay on the output timeline. */
     fun textOverlay(item: TextItem, frameHeight: Int): TextOverlay {
         val text = styledText(item, frameHeight)
-        val visible = OverlaySettings.Builder().setBackgroundFrameAnchor(item.x, item.y).build()
-        val hidden = OverlaySettings.Builder().setBackgroundFrameAnchor(item.x, item.y).setAlphaScale(0f).build()
+        val visible = StaticOverlaySettings.Builder().setBackgroundFrameAnchor(item.x, item.y).build()
+        val hidden = StaticOverlaySettings.Builder().setBackgroundFrameAnchor(item.x, item.y).setAlphaScale(0f).build()
         val startUs = item.startMs * 1000
         val endUs = item.endMs * 1000
         return object : TextOverlay() {
